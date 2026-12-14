@@ -3,7 +3,7 @@ import { gzipSync, strToU8 } from "fflate";
 import { mkdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import type { BedState } from "../src/converter/types.ts";
-import { targets } from "../src/converter/types.ts";
+import { supportsSource, targets } from "../src/converter/types.ts";
 const sources = {
   "1.26.70": {
     geyser: "03224e6f18805cfccff3bea37770320cb62193d2",
@@ -56,6 +56,9 @@ function schema(b: Block): Schema {
 const paths = (
   await json<{ pc: Record<string, { blocks: string }> }>("dataPaths")
 ).pc;
+// The 26.1 hotfixes have distinct save IDs but identical block registries and
+// property definitions. See THIRD_PARTY_NOTICES.md for the compared revisions.
+for (const v of ["26.1.1", "26.1.2"]) paths[v] = paths["26.1"];
 for (const v of ["26.2", "26.3"]) paths[v] = { blocks: "pc/" + v };
 const releases = await json<
   { minecraftVersion: string; dataVersion: number }[]
@@ -107,7 +110,12 @@ for (const target of targets) {
     ids = new Map<BedState, number>();
   const table: Record<
     string,
-    { schema: Schema; versions: number[]; ids: number[] }
+    {
+      schema: Schema;
+      versions: number[];
+      ids: number[];
+      limits?: Record<number, Record<string, string[]>>;
+    }
   > = {};
   const counts = new Map<string, number>(),
     rejected = new Set<string>();
@@ -131,23 +139,28 @@ for (const target of targets) {
     assert.equal(b.minStateId, offset);
     const length = props.reduce((n, [, v]) => n * v.length, 1);
     assert.equal(length, b.maxStateId - b.minStateId + 1);
+    const limits: Record<number, Record<string, string[]>> = {};
     const supported = Object.keys(versions)
       .map(Number)
       .filter((n) => {
         const old = dictionaries.get(paths[versions[n]].blocks)!.get(b.name);
-        if (!old || (java === "26.1" && n > 4786)) return false;
-        // Property order may change across releases. Validate by name and value set,
-        // then let the runtime rank against this target's canonical property order.
-        return (
-          old.states.length === props.length &&
-          schema(old).every(([name, values]) => {
-            const latest = props.find((p) => p[0] === name)?.[1];
-            return (
-              latest?.length === values.length &&
-              values.every((value) => latest.includes(value))
-            );
-          })
-        );
+        if (
+          !old ||
+          !supportsSource(target, n) ||
+          old.states.length !== props.length
+        )
+          return false;
+        // New values (e.g. trumpet instruments) need not invalidate older states.
+        // Rank using the target order, but only admit values the source had.
+        const restricted: Record<string, string[]> = {};
+        for (const [name, values] of schema(old)) {
+          const latest = props.find((p) => p[0] === name)?.[1];
+          if (!latest || !values.every((value) => latest.includes(value)))
+            return false;
+          if (latest.length !== values.length) restricted[name] = values;
+        }
+        if (Object.keys(restricted).length) limits[n] = restricted;
+        return true;
       });
     const refs: number[] = [];
     for (let i = 0; i < length; i++) {
@@ -195,6 +208,7 @@ for (const target of targets) {
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     table[b.name] = { schema: props, versions: supported, ids: refs };
+    if (Object.keys(limits).length) table[b.name].limits = limits;
   }
   // Mark many-to-one mappings, even across different Java identifiers.
   for (const t of Object.values(table))

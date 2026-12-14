@@ -38,10 +38,12 @@ The parser accepts GZIP or plain Java big-endian NBT in Litematica formats 5, 6 
 
 | Bedrock target | Accepted Java releases | Validated base registry |
 |---|---|---|
-| 1.26.70 (default) | 1.20–1.20.6, 1.21, 1.21.1, 1.21.3–1.21.6, 1.21.8–1.21.11, 26.1, 26.2, 26.3 | 35,723 Java permutations, 17,832 distinct primary Bedrock entries |
-| 1.26.20 | Same list through 26.1 | 29,873 Java permutations, 10,492 distinct primary Bedrock entries |
+| 1.26.70 (default) | 1.20–1.20.6, 1.21, 1.21.1, 1.21.3–1.21.6, 1.21.8–1.21.11, 26.1–26.1.2, 26.2, 26.3 | 35,723 Java permutations, 17,832 distinct primary Bedrock entries |
+| 1.26.20 | Same list through 26.1.2 | 29,873 Java permutations, 10,492 distinct primary Bedrock entries |
 
-Data for Java 26.2 and 26.3 comes from a pinned [PrismarineJS contribution](https://github.com/PrismarineJS/minecraft-data/pull/1345). Other versions use mainline data. Earlier releases share a mapping only when the identifier, property names and allowed values match the base registry. A version-specific exception maps the grass plant in Java 1.20 through 1.20.2 to short_grass following [Mojang?s 1.20.3 rename](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-20-3). Other changed or absent definitions are reported. Snapshots, unknown version numbers and unlisted releases are rejected. The counts describe validation against a target palette. They do not guarantee identical rendering or behavior.
+Data for Java 26.2 and 26.3 comes from a pinned [PrismarineJS contribution](https://github.com/PrismarineJS/minecraft-data/pull/1345). Other versions use mainline data. Java 26.1.1 (4788) and 26.1.2 (4790) share the [verified 26.1 block definitions](THIRD_PARTY_NOTICES.md#implementation-references). Reports retain the original release and data version.
+
+Earlier releases share a mapping when property names match and their allowed values are a subset of the base registry. The converter still checks values against the source release. Older note blocks therefore retain their visual block even when later Java releases add instruments. Pitch and instrument playback are omitted. The grass plant in Java 1.20 through 1.20.2 maps to short_grass following [Mojang’s 1.20.3 rename](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-20-3). Other incompatible or absent definitions are reported. Snapshots, unknown version numbers and unlisted releases are rejected. The counts describe validation against a target palette. They do not guarantee identical rendering or behavior.
 
 ## Using HoloPrint
 

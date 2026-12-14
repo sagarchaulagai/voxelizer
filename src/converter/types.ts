@@ -37,6 +37,10 @@ export interface Schematic {
 export type Progress = (stage: string, done?: number, total?: number) => void;
 export const targets = ["1.26.70", "1.26.20"] as const;
 export type Target = (typeof targets)[number];
+// Keep the mapping generator and the export gate on the same release boundary.
+export function supportsSource(target: Target, dataVersion: number) {
+  return target !== "1.26.20" || dataVersion <= 4790; // Java 26.1.2
+}
 export const defaults = {
   target: targets[0],
   mode: "merge",

@@ -7,6 +7,7 @@ type Entry = {
   schema: [string, string[]][];
   versions: number[];
   ids: number[];
+  limits?: Record<number, Record<string, string[]>>;
 };
 type Registry = { table: Record<string, Entry>; palette: BedState[] };
 const cache = new Map<Target, Registry>();
@@ -61,7 +62,8 @@ export function translate(
   let rank = 0;
   for (const [key, values] of entry.schema) {
     const i = values.indexOf(state.properties[key]);
-    if (i < 0)
+    const allowed = entry.limits?.[version]?.[key];
+    if (i < 0 || (allowed && !allowed.includes(state.properties[key])))
       return invalid("Missing or unsupported property " + key, "properties");
     rank = rank * values.length + i;
   }

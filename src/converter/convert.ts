@@ -5,6 +5,7 @@ import { bedIndex, contains, plan, raster } from "./regions";
 import { serialize } from "./mcstructure";
 import {
   check,
+  supportsSource,
   targets,
   tooLarge,
   vector,
@@ -32,8 +33,7 @@ export function convert(
   const started = performance.now();
   const target = options.target;
   check(
-    targets.includes(target) &&
-      !(target === "1.26.20" && s.info.dataVersion > 4786),
+    targets.includes(target) && supportsSource(target, s.info.dataVersion),
     "Choose Bedrock 1.26.70 for Java 26.2 and 26.3 schematics.",
   );
   const parts = plan(s, options);

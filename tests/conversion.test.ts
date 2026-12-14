@@ -327,6 +327,78 @@ it("rejects corrupt gzip, NBT, unsupported versions and malicious lengths", asyn
   );
 });
 
+it.each([
+  [4786, "26.1"],
+  [4788, "26.1.1"],
+  [4790, "26.1.2"],
+] as const)(
+  "preserves Java data version %i on both Bedrock targets",
+  async (version, label) => {
+    const a = region(
+      [-2, -1, 1],
+      [0, 0, 0],
+      [stone, state("oak_log", { axis: "z" })],
+      [4n],
+    );
+    const schematic = await parse(await fixture({ a }, version));
+    for (const target of ["1.26.20", "1.26.70"] as const) {
+      const out = convert(
+        schematic,
+        { ...defaults, target },
+        "hotfix.litematic",
+      );
+      expect(out.report.info).toMatchObject({
+        dataVersion: version,
+        version: label,
+      });
+      expect(out.report.counts.unsupported).toBe(0);
+      const { names, palette } = await decode(out.data!);
+      expect(names[0]).toEqual(["stone", "oak_log"]);
+      expect(palette[1].states.pillar_axis).toBe("z");
+    }
+  },
+);
+
+it("keeps older note blocks without accepting instruments introduced later", async () => {
+  const instrument = (value: string) =>
+    state("note_block", { instrument: value, note: "2", powered: "false" });
+  const a = region(
+    [3, 1, 1],
+    [0, 0, 0],
+    [instrument("harp"), instrument("basedrum"), instrument("trumpet")],
+    [36n],
+  );
+  const older = await parse(await fixture({ a }, 4671));
+  const newer = await parse(await fixture({ a }, 4790));
+  for (const target of ["1.26.20", "1.26.70"] as const) {
+    const oldResult = convert(older, { ...defaults, target }, "older");
+    expect(oldResult.report.counts).toMatchObject({
+      unsupported: 1,
+      approximate: 2,
+    });
+    expect(
+      oldResult.report.issues.find((i) => i.category === "properties")?.source
+        .properties.instrument,
+    ).toBe("trumpet");
+    expect((await decode(oldResult.data!)).names[0]).toEqual([
+      "noteblock",
+      "noteblock",
+      "air",
+    ]);
+    const newResult = convert(newer, { ...defaults, target }, "newer");
+    expect(newResult.report.counts.unsupported).toBe(0);
+    expect((await decode(newResult.data!)).names[0]).toEqual([
+      "noteblock",
+      "noteblock",
+      "noteblock",
+    ]);
+  }
+});
+it("keeps unknown saves between supported patches out of the allowlist", async () => {
+  await expect(parse(await fixture({ a: region() }, 4789))).rejects.toThrow(
+    /Unsupported Java data version 4789/,
+  );
+});
 it("preserves Bedrock 1.26.70 stair corners and redstone connections from Java 26.3", async () => {
   const a = region(
     [2, 1, 1],
