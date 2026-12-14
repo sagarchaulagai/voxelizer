@@ -1,0 +1,3 @@
+vendor/holoprint/** text eol=lf
+vendor/holoprint/template.zip binary
+public/holoprint-license.txt text eol=lf

@@ -6,3 +6,4 @@ coverage/
 test-results/
 playwright-report/
 bedrock_data.json
+examples-litematica-files/

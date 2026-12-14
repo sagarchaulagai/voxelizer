@@ -1,10 +1,14 @@
 # Voxelizer
 
-Voxelizer is a collection of Minecraft tools that run locally in your browser. Its first tool is **Litematica to MCStructure**.
+Voxelizer converts Java Edition builds for Minecraft Bedrock in your browser. Choose [MCStructure](https://sagarchaulagai.github.io/voxelizer/) or [HoloPrint](https://sagarchaulagai.github.io/voxelizer/#holoprint) in the toolbar. Switch tools after loading a file to reuse the same schematic.
 
 ## Litematica to MCStructure
 
 Convert Minecraft Java Edition schematics to Bedrock Edition structures. Choose a `.litematic` schematic, check its metadata and settings, then download a Bedrock `.mcstructure` file and a JSON report. Multiple files arrive as a ZIP with `manifest.json`.
+
+## Litematica to HoloPrint
+
+Choose a `.litematic`, set the hologram opacity and select **Build HoloPrint pack**. A second worker turns the merged Bedrock structure into a `.mcpack` using an [adaptation of HoloPrint v1.4.0](vendor/holoprint/NOTICE.md) by SuperLlama88888 and contributors. The adaptation is for noncommercial use under [CC BY-NC-SA 4.0](public/holoprint-license.txt). Pack generation fetches Bedrock resources from GitHub. Your build stays on the device.
 
 ## Run locally
 
@@ -47,9 +51,11 @@ Earlier releases share a mapping when property names match and their allowed val
 
 ## Using HoloPrint
 
-1. Choose a schematic, review the settings, then convert. Start with merged regions. Download and examine the JSON report if there are substitutions.
-2. Extract any ZIP first. Open [HoloPrint](https://holoprint-mc.github.io/) and select the resulting structure file. Configure the hologram and generate a resource pack.
-3. Open the pack with Bedrock and activate it. For multiple structures use the manifest offsets for alignment. Test orientation and scale on a small build first. Geyser and server resource pack policies vary.
+1. Review the material list and warnings. Download the MCPack. You can also save the intermediate MCStructure and a JSON report.
+2. Open the pack with Minecraft Bedrock and activate it in Settings → Global Resources. Place an armor stand to display the build. See the [HoloPrint wiki](https://holoprint-mc.github.io/wiki) for controls. Check server pack rules.
+3. For separate regions, split structures or additional pack customization, export from MCStructure, unzip if necessary and load the files into [upstream HoloPrint](https://holoprint-mc.github.io/). Use the manifest offsets for alignment.
+
+Voxelizer limits holograms to 50,000 input non-air blocks, 1,000,000 merged cells and 1,024 × 512 × 1,024 along X, Y and Z. Use a recent browser with OffscreenCanvas over HTTPS or localhost. Diagram rendering uses WebGL 2. The Bedrock target selects the intermediate block mapping. Pack resources use a single pinned Bedrock Samples revision.
 
 The structure block UI and HoloPrint have different constraints. The converter warns above 64 × 257 × 64 using [Microsoft’s introductory guide](https://learn.microsoft.com/en-us/minecraft/creator/documents/structures/introductiontostructureblocks). A [separate tutorial](https://learn.microsoft.com/en-us/minecraft/creator/documents/structures/structureblockscommandtutorial) mentions 384 vertically. The warning is conservative and does not block larger exports. The inspected HoloPrint reader checks format, dimensions and origin, with no equivalent numeric cap in its initial validation. Device memory and downstream pack generation still matter.
 
@@ -101,8 +107,12 @@ Set `CHROME_CHANNEL=chrome` to use installed Chrome instead. Vitest covers packe
 
 Before release, load a small asymmetric structure, stairs, signs, beds, waterlogged slabs and a multi-part ZIP in HoloPrint and Bedrock. Compare positions with the source and verify the placement offsets. Include a minimal redistributable fixture and regression test with conversion changes. Run the checks above and document any mapping provenance changes.
 
+Set `TEST_HOLOPRINT=1` when running `npm run test:e2e` to verify a full pack download with live Bedrock resources. The default suite tests tool switching and recovery from unavailable resources without contacting GitHub. To reproduce the vendored generator, check out [HoloPrint at the pinned revision](https://github.com/SuperLlama88888/holoprint/tree/6c22a674463126a676b6e7b9671312e89d38e3f5) in a clean directory and run `node scripts/vendor-holoprint.mjs path/to/checkout`. The normal build uses the checked-in engine and templates.
+
 ## Privacy and license
 
 Input files and reports remain in the browser. No analytics, uploads or conversion APIs are used. Only the theme preference is saved locally. External links open separate sites. The JSON report includes source file and schematic metadata. Review it before sharing.
 
-Project code is [MIT licensed](LICENSE). Third-party components retain their [own licenses](THIRD_PARTY_NOTICES.md).
+MCStructure uses only bundled resources. When you start a HoloPrint build, the browser requests metadata, translations, models and textures from [Mojang Bedrock Samples](https://github.com/Mojang/bedrock-samples/tree/8f675ac1018d3c170a8cc1027421275c7867ad2b) on raw.githubusercontent.com. Texture paths may reveal block types. Requests omit credentials and referrers. The resulting pack includes a compressed copy of the converted structure, including any sign text retained during conversion.
+
+Voxelizer's original converter and site are [MIT licensed](LICENSE). The bundled HoloPrint adaptation and worker adapters are [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Preserve attribution, mark changes and share adaptations under the same terms. See [third-party notices](THIRD_PARTY_NOTICES.md) for details and separate Minecraft resource terms.

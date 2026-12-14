@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @source not "../.research";
+@source not "../vendor";
 :root {
   font-family: "Inter Variable", sans-serif;
   color-scheme: dark;
@@ -55,6 +56,7 @@ header {
   background: color-mix(in srgb, var(--panel) 40%, var(--bg));
 }
 .bar {
+  position: relative;
   height: 72px;
   width: min(1144px, 92%);
   margin: auto;
@@ -65,6 +67,77 @@ header {
 }
 .brand img {
   width: 32px;
+}
+.tools {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+@media (min-width: 861px) {
+  .tools {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+.tools a {
+  padding: 9px 16px;
+  color: var(--muted);
+  border: 1px solid transparent;
+  font-size: 13px;
+}
+.tools a:hover {
+  color: var(--text);
+}
+.tools a[aria-current] {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 11%, var(--field));
+  border-color: color-mix(in srgb, var(--green) 24%, transparent);
+}
+.tools a[aria-disabled="true"] {
+  cursor: wait;
+}
+.pack-note,
+.credit {
+  margin-top: 14px;
+  font-size: 13px;
+}
+.credit {
+  font-size: 12px;
+  line-height: 1.8;
+}
+.credit a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--sub);
+}
+.credit a:hover {
+  color: var(--green);
+}
+.materials {
+  margin-top: 12px;
+  max-height: 300px;
+  overflow: auto;
+}
+.materials div {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+}
+.materials div:nth-child(odd) {
+  background: var(--field);
+}
+.materials dd {
+  font-variant-numeric: tabular-nums;
+}
+.hologram .island {
+  filter: grayscale(1) sepia(1) hue-rotate(98deg) saturate(2.7)
+    drop-shadow(0 0 10px #3bebcf30);
+  opacity: 0.85;
+  mask-image: repeating-linear-gradient(black 0 3px, #0009 3px 4px);
 }
 button,
 nav a,
@@ -391,10 +464,24 @@ dialog a {
   color: var(--green);
   text-decoration: underline;
 }
-@media (max-width: 780px) {
+@media (max-width: 860px) {
   .bar {
-    height: 64px;
+    height: auto;
+    flex-wrap: wrap;
+    padding: 10px 0 14px;
+    row-gap: 10px;
   }
+  .tools {
+    order: 3;
+    width: 100%;
+  }
+  .tools a {
+    flex: 1;
+    padding: 9px 2px;
+    gap: 6px;
+  }
+}
+@media (max-width: 780px) {
   .brand {
     font-size: 17px;
     gap: 8px;

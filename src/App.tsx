@@ -21,16 +21,18 @@ import {
   Box,
   Layers,
   Blocks,
+  ScanLine,
+  Blend,
 } from "lucide-react";
 import { Island } from "./Island";
-import { useConverter } from "./useConverter";
+import { useConverter, type Conversion } from "./useConverter";
 import { defaults, targets, type Options, type Info } from "./converter/types";
-import type { Result } from "./converter/convert";
+import type { PackOptions } from "./workers/holoprint.worker";
 import versions from "./mappings/versions.json";
 const repo =
   import.meta.env.VITE_REPOSITORY ||
   "https://github.com/sagarchaulagai/voxelizer";
-const holo = "https://holoprint-mc.github.io/";
+const holo = "https://holoprint-mc.github.io/wiki/hologram-controls";
 const bytes = (n: number) =>
   n < 1024
     ? n + " B"
@@ -38,7 +40,34 @@ const bytes = (n: number) =>
       ? (n / 1024).toFixed(1) + " KiB"
       : (n / 1024 ** 2).toFixed(2) + " MiB";
 const num = (n: number) => n.toLocaleString();
-function Header({ help }: { help: () => void }) {
+const tools = {
+  mcstructure: {
+    title: "MCStructure",
+    icon: Box,
+    description:
+      "Convert Java Edition schematics into Bedrock Edition structures.",
+  },
+  holoprint: {
+    title: "HoloPrint",
+    icon: ScanLine,
+    description:
+      "Create a Bedrock .mcpack that shows your build as a hologram.",
+  },
+};
+type Tool = keyof typeof tools;
+function currentTool(): Tool {
+  const id = location.hash.slice(1);
+  return Object.hasOwn(tools, id) ? (id as Tool) : "mcstructure";
+}
+function Header({
+  help,
+  tool,
+  busy,
+}: {
+  help: () => void;
+  tool: Tool;
+  busy: boolean;
+}) {
   const [light, set] = useState(() => {
     try {
       return localStorage.getItem("theme") === "light";
@@ -61,7 +90,23 @@ function Header({ help }: { help: () => void }) {
           <img src="./icon.svg" alt="" />
           Voxelizer
         </div>
-        <nav className="flex items-center gap-2">
+        <nav aria-label="Tools" className="tools">
+          {Object.entries(tools).map(([id, { title, icon: Icon }]) => (
+            <a
+              key={id}
+              href={"#" + id}
+              aria-current={id === tool ? "page" : undefined}
+              aria-disabled={busy}
+              onClick={(e) => {
+                if (busy) e.preventDefault();
+              }}
+            >
+              <Icon />
+              {title}
+            </a>
+          ))}
+        </nav>
+        <nav aria-label="Site" className="flex items-center gap-2">
           <a
             className="plain"
             href={repo}
@@ -134,9 +179,13 @@ function Details({ info: i }: { info: Info }) {
 function Settings({
   options: o,
   change,
+  pack,
+  setPack,
 }: {
   options: Options;
   change: (o: Options) => void;
+  pack?: PackOptions;
+  setPack: (options: PackOptions) => void;
 }) {
   const [more, setMore] = useState(false);
   function update(v: Partial<Options>) {
@@ -192,23 +241,45 @@ function Settings({
             <ChevronDown />
           </div>
         </label>
-        <label>
-          Region export
-          <div className="select">
-            <Layers />
-            <select
-              value={o.mode}
-              onChange={(e) =>
-                update({ mode: e.target.value as Options["mode"] })
-              }
-            >
-              <option value="merge">Merge all regions</option>
-              <option value="regions">Individual regions</option>
-              <option value="split">Split into chunks</option>
-            </select>
-            <ChevronDown />
-          </div>
-        </label>
+        {pack ? (
+          <label>
+            Hologram opacity
+            <div className="select">
+              <Blend />
+              <select
+                value={pack.opacity}
+                onChange={(e) =>
+                  setPack({ ...pack, opacity: Number(e.target.value) })
+                }
+              >
+                {[40, 50, 60, 70, 80, 90, 100].map((value) => (
+                  <option key={value} value={value / 100}>
+                    {value}%
+                  </option>
+                ))}
+              </select>
+              <ChevronDown />
+            </div>
+          </label>
+        ) : (
+          <label>
+            Region export
+            <div className="select">
+              <Layers />
+              <select
+                value={o.mode}
+                onChange={(e) =>
+                  update({ mode: e.target.value as Options["mode"] })
+                }
+              >
+                <option value="merge">Merge all regions</option>
+                <option value="regions">Individual regions</option>
+                <option value="split">Split into chunks</option>
+              </select>
+              <ChevronDown />
+            </div>
+          </label>
+        )}
       </div>
       {o.fallback === "replace" && !o.strict && (
         <label className="mt-4 block">
@@ -228,7 +299,7 @@ function Settings({
           </div>
         </label>
       )}
-      {o.mode === "split" && (
+      {!pack && o.mode === "split" && (
         <div className="grid grid-cols-3 gap-3 mt-4">
           {o.split.map((n, i) => (
             <label key={i}>
@@ -250,6 +321,18 @@ function Settings({
       )}
       {more && (
         <div className="more grid gap-4">
+          {pack && (
+            <label>
+              <input
+                type="checkbox"
+                checked={pack.animate}
+                onChange={(e) =>
+                  setPack({ ...pack, animate: e.target.checked })
+                }
+              />
+              Animate the hologram when it appears
+            </label>
+          )}
           <label>
             <input
               type="checkbox"
@@ -293,7 +376,7 @@ function Results({
   again,
   edit,
 }: {
-  result: Result;
+  result: Conversion;
   again: () => void;
   edit: () => void;
 }) {
@@ -320,7 +403,9 @@ function Results({
       </h2>
       <p className="my-3">
         {data
-          ? r.name + " · " + bytes(data.length)
+          ? r.pack
+            ? r.pack.name + " · " + bytes(r.pack.size)
+            : r.name + " · " + bytes(data.length)
           : "Review the report or adjust your settings."}
       </p>
       <Stats
@@ -329,7 +414,9 @@ function Results({
             r.zip ? "Combined dimensions" : "Dimensions",
             p.info.size.join(" × "),
           ],
-          ["Output files", data ? num(p.manifest.files.length) : "0"],
+          r.pack
+            ? ["Material types", num(r.materials?.length ?? 0)]
+            : ["Output files", data ? num(p.manifest.files.length) : "0"],
           ["Conversion time", p.durationMs + " ms"],
           ["Exact mappings", num(c.exact)],
           ["Approximate", num(c.approximate)],
@@ -362,10 +449,38 @@ function Results({
           )}
         </details>
       )}
+      {r.materials && r.materials.length > 0 && (
+        <details>
+          <summary>Materials ({num(r.materials.length)})</summary>
+          <dl className="materials">
+            {r.materials.map((item, i) => (
+              <div key={i}>
+                <dt>{item.translatedName || item.itemName}</dt>
+                <dd>{num(item.count)}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+      {r.pack && (
+        <p className="mt-5">
+          Open the .mcpack in Minecraft Bedrock, activate it in Global
+          Resources, then place an armor stand to display the hologram.
+        </p>
+      )}
       <div className="flex flex-wrap gap-3 mt-6">
-        {data && (
+        {r.pack && (
           <button
             className="primary"
+            onClick={() => save(r.pack!.name, r.pack!)}
+          >
+            <Download />
+            Download MCPack
+          </button>
+        )}
+        {data && (
+          <button
+            className={r.pack ? "secondary" : "primary"}
             onClick={() =>
               save(
                 r.name,
@@ -423,8 +538,8 @@ function Help({ close }: { close: () => void }) {
       <h3>What can I convert?</h3>
       <p>
         Litematica saves Java Edition builds as .litematic schematics. Choose
-        one to create a Bedrock .mcstructure file. Your file stays in this
-        browser.
+        one to create a Bedrock .mcstructure file or a HoloPrint .mcpack. Your
+        file stays in this browser.
       </p>
       <h3>Supported versions</h3>
       <p>
@@ -435,13 +550,15 @@ function Help({ close }: { close: () => void }) {
       </p>
       <h3>Using HoloPrint</h3>
       <p>
-        Download the structure. Unzip multi-file exports first. Open{" "}
+        Choose HoloPrint to merge all regions and build a resource pack. Open
+        the .mcpack with Minecraft Bedrock and activate it in Global Resources.
+        Place an armor stand to see the hologram. For more controls, visit{" "}
         <a href={holo} target="_blank" rel="noreferrer">
           HoloPrint ↗
         </a>
-        , select the .mcstructure file, adjust the hologram settings, and
-        generate a resource pack. Import it into Bedrock and activate it. Check
-        your server’s pack rules.
+        . Check your server’s pack rules. HoloPrint needs an internet connection
+        for Bedrock resources. The pack contains a copy of your converted build,
+        including any retained sign text.
       </p>
       <h3>What changes?</h3>
       <p>
@@ -457,7 +574,9 @@ function Help({ close }: { close: () => void }) {
         air. Input counts include overlapping regions. Split files use offsets
         from the minimum corner, listed in manifest.json. For structure blocks
         use chunks up to 64 × 257 × 64 as a conservative guide. HoloPrint
-        capacity varies by device.
+        exports are limited to 50,000 non-air blocks and one million merged
+        cells within 1,024 × 512 × 1,024. Device memory can limit smaller builds
+        too.
       </p>
       <p>
         Limits include 32 MiB compressed and expanded, 6 million cells and 512
@@ -468,19 +587,43 @@ function Help({ close }: { close: () => void }) {
 }
 export default function App() {
   const [help, setHelp] = useState(false);
+  const [tool, setTool] = useState(currentTool);
+  const c = useConverter();
+  useEffect(() => {
+    document.title = "Litematica to " + tools[tool].title + " | Voxelizer";
+    function switchTool() {
+      const next = currentTool();
+      if (next === tool) return;
+      if (c.stage) c.clear();
+      else if (c.info) c.edit();
+      setTool(next);
+    }
+    window.addEventListener("hashchange", switchTool);
+    return () => window.removeEventListener("hashchange", switchTool);
+  }, [tool, c]);
   return (
     <>
-      <Header help={() => setHelp(true)} />
+      <Header help={() => setHelp(true)} tool={tool} busy={!!c.stage} />
       <main>
-        <LitematicaConverter />
+        <LitematicaConverter c={c} tool={tool} />
       </main>
       {help && <Help close={() => setHelp(false)} />}
     </>
   );
 }
 
-function LitematicaConverter() {
-  const c = useConverter();
+function LitematicaConverter({
+  c,
+  tool,
+}: {
+  c: ReturnType<typeof useConverter>;
+  tool: Tool;
+}) {
+  const isPack = tool === "holoprint";
+  const [pack, setPack] = useState<PackOptions>({
+    opacity: 0.8,
+    animate: true,
+  });
   const [drag, setDrag] = useState(false),
     [options, setOptions] = useState<Options>(defaults);
   const input = useRef<HTMLInputElement>(null);
@@ -489,10 +632,8 @@ function LitematicaConverter() {
     <>
       <div className="intro flex items-center justify-between gap-3">
         <div>
-          <h1>Litematica to MCStructure</h1>
-          <p>
-            Convert Java Edition schematics into Bedrock Edition structures.
-          </p>
+          <h1>Litematica to {tools[tool].title}</h1>
+          <p>{tools[tool].description}</p>
         </div>
         <span className="badge hidden sm:flex">
           <ShieldCheck />
@@ -535,7 +676,9 @@ function LitematicaConverter() {
           <>
             {!c.file ? (
               <section
-                className={"drop " + (drag ? "drag" : "")}
+                className={
+                  "drop " + (isPack ? "hologram " : "") + (drag ? "drag" : "")
+                }
                 aria-label="File upload"
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -580,13 +723,26 @@ function LitematicaConverter() {
                 {c.info && <Details info={c.info} />}
               </section>
             )}
-            <Settings options={options} change={setOptions} />
+            <Settings
+              options={options}
+              change={setOptions}
+              pack={isPack ? pack : undefined}
+              setPack={setPack}
+            />
+            {isPack && (
+              <p className="pack-note">
+                The pack includes a merged copy of your build. Your schematic
+                stays local. Requests for Bedrock resources from GitHub can
+                reveal block types.
+              </p>
+            )}
             <button
               className="primary convert"
               disabled={!c.info}
-              onClick={() => c.start(options)}
+              onClick={() => c.start(options, isPack ? pack : undefined)}
             >
-              Convert to MCStructure <ArrowRight />
+              {isPack ? "Build HoloPrint pack" : "Convert to MCStructure"}{" "}
+              <ArrowRight />
             </button>
           </>
         ))}
@@ -595,10 +751,46 @@ function LitematicaConverter() {
           <LockKeyhole />
           Your files stay on your device
         </span>
-        <a href={holo} target="_blank" rel="noreferrer">
-          Open HoloPrint <ArrowUpRight />
-        </a>
+        {isPack ? (
+          <a href={holo} target="_blank" rel="noreferrer">
+            HoloPrint guide <ArrowUpRight />
+          </a>
+        ) : (
+          !c.stage && (
+            <a href="#holoprint">
+              Create a hologram <ArrowRight />
+            </a>
+          )
+        )}
       </footer>
+      {isPack && (
+        <p className="credit">
+          Adapted from{" "}
+          <a
+            href="https://github.com/SuperLlama88888/holoprint"
+            target="_blank"
+            rel="noreferrer"
+          >
+            HoloPrint v1.4.0
+          </a>{" "}
+          by SuperLlama88888 and contributors ·{" "}
+          <a
+            href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            CC BY-NC-SA 4.0
+          </a>{" "}
+          · Noncommercial use only ·{" "}
+          <a
+            href="https://www.minecraft.net/en-us/eula"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Minecraft EULA
+          </a>
+        </p>
+      )}
     </>
   );
 }

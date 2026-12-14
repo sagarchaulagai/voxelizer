@@ -1,3 +1,7 @@
+The MIT license below applies to original Voxelizer code. The HoloPrint
+adaptation in vendor/holoprint, src/holoprint and src/workers/holoprint.worker.ts
+is licensed separately under CC BY-NC-SA 4.0. See THIRD_PARTY_NOTICES.md.
+
 MIT License
 
 Copyright (c) 2026 Voxelizer contributors
