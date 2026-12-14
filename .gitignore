@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.research/
+*.local
+coverage/
+test-results/
+playwright-report/
+bedrock_data.json
